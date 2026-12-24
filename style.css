@@ -42,6 +42,7 @@ button:focus-visible { outline: 2px solid #ffd798; outline-offset: 5px; }
   position: absolute;
   z-index: -1;
   inset: 4% 0 5% 34%;
+  mask-image: radial-gradient(ellipse 65% 70% at 50% 50%, #000 45%, transparent 78%);
 }
 .scene canvas { display: block; width: 100%; height: 100%; }
 

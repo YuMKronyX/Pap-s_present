@@ -21,41 +21,63 @@
     if (!window.THREE) throw new Error("Three.js n’a pas pu être chargé.");
     const T = window.THREE;
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 0.9;
     sceneElement.appendChild(renderer.domElement);
 
     const scene = new T.Scene();
+    scene.background = new T.Color(0x142a37);
+    scene.fog = new T.FogExp2(0x142a37, 0.035);
     const camera = new T.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(11, 9, 17);
-    camera.lookAt(0, 1, 0);
+    camera.position.set(10, 6.7, 16);
+    camera.lookAt(0, 1.3, 0);
 
-    scene.add(new T.HemisphereLight(0xc8e8ff, 0x4a4b51, 2.0));
-    const moonlight = new T.DirectionalLight(0xd6e9ff, 2.6);
+    scene.add(new T.HemisphereLight(0x9ab8d5, 0x253436, 1.25));
+    const moonlight = new T.DirectionalLight(0xb9d3ff, 2.0);
     moonlight.position.set(-5, 14, 8);
     moonlight.castShadow = true;
     moonlight.shadow.mapSize.set(1024, 1024);
-    Object.assign(moonlight.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9 });
+    Object.assign(moonlight.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11 });
     moonlight.shadow.bias = -0.0003;
+    moonlight.shadow.normalBias = 0.025;
     scene.add(moonlight);
-    const warmLight = new T.PointLight(0xffbb72, 35, 18);
-    warmLight.position.set(1, 4, 5);
+    const warmLight = new T.PointLight(0xffae59, 12, 12);
+    warmLight.position.set(-2.2, 2.3, 1.1);
     scene.add(warmLight);
 
+    function texture(kind) {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 256;
+      const context = canvas.getContext("2d");
+      context.fillStyle = kind === "wood" ? "#a49b8b" : "#c7c7c7";
+      context.fillRect(0, 0, 256, 256);
+      for (let i = 0; i < (kind === "wood" ? 1400 : 6500); i++) {
+        const shade = Math.floor(100 + Math.random() * 130);
+        context.fillStyle = `rgba(${shade},${shade},${shade},${kind === "wood" ? 0.12 : 0.18})`;
+        const x = Math.random() * 256;
+        const y = Math.random() * 256;
+        context.fillRect(x, y, kind === "wood" ? 3 + Math.random() * 35 : 1, kind === "wood" ? 0.5 : 1);
+      }
+      const result = new T.CanvasTexture(canvas);
+      result.wrapS = result.wrapT = T.RepeatWrapping;
+      return result;
+    }
+    const snowTexture = texture("snow");
+    snowTexture.repeat.set(8, 8);
+    const woodTexture = texture("wood");
+    woodTexture.repeat.set(2, 2);
     const mat = (color, extra = {}) => new T.MeshStandardMaterial({ color, roughness: 0.82, ...extra });
-    const snow = mat(0xe4f3f5);
-    const snowSide = mat(0x9ab7bf);
-    const trunk = mat(0x76513b);
-    const pine = mat(0x235849);
-    const pineDark = mat(0x194b3d);
+    const snow = mat(0xd7e3ed, { bumpMap: snowTexture, bumpScale: 0.035, roughness: 0.95 });
+    const trunk = mat(0x503b30, { bumpMap: woodTexture, bumpScale: 0.09 });
+    const pine = mat(0x224436);
     const red = mat(0x9f3030);
     const gold = mat(0xf3c879, { metalness: 0.4, roughness: 0.35 });
     const dark = mat(0x473b37);
-    const windowMat = mat(0xffd69a, { emissive: 0xff9d42, emissiveIntensity: 1.2 });
+    const windowMat = mat(0xffd69a, { emissive: 0xffa43e, emissiveIntensity: 2.0 });
 
     function mesh(geometry, material, x, y, z, parent = scene) {
       const object = new T.Mesh(geometry, material);
@@ -72,26 +94,52 @@
 
     const village = new T.Group();
     scene.add(village);
-    mesh(new T.CylinderGeometry(6.3, 5.85, 0.85, 64), snowSide, 0, -0.5, 0, village);
-    mesh(new T.CylinderGeometry(6.32, 6.3, 0.18, 64), snow, 0, -0.03, 0, village);
-    mesh(new T.TorusGeometry(6.12, 0.045, 8, 80), gold, 0, -0.62, 0, village).rotation.x = Math.PI / 2;
+    const terrain = mesh(new T.PlaneGeometry(90, 90, 80, 80), snow, 0, -0.08, 0, village);
+    terrain.rotation.x = -Math.PI / 2;
+    const terrainPositions = terrain.geometry.attributes.position;
+    for (let i = 0; i < terrainPositions.count; i++) {
+      const x = terrainPositions.getX(i);
+      const y = terrainPositions.getY(i);
+      const distance = Math.hypot(x, y);
+      const height = Math.max(0, Math.min(1, (distance - 4.5) / 5)) *
+        (0.32 * Math.sin(x * 0.46) * Math.cos(y * 0.37) + 0.15 * Math.sin(x * 0.9 + y * 0.3));
+      terrainPositions.setZ(i, height);
+    }
+    terrain.geometry.computeVertexNormals();
 
     function house(x, z, scale, color) {
       const group = new T.Group();
       group.position.set(x, 0, z);
       group.scale.setScalar(scale);
       village.add(group);
-      box(2.2, 1.85, 1.8, mat(color), 0, 0.98, 0, group);
-      const roof = mesh(new T.ConeGeometry(1.95, 1.35, 4), dark, 0, 2.56, 0, group);
-      roof.rotation.y = Math.PI / 4;
-      const roofSnow = mesh(new T.ConeGeometry(2.04, 1.35, 4), snow, 0, 2.71, 0, group);
-      roofSnow.rotation.y = Math.PI / 4;
-      box(0.35, 0.85, 0.35, mat(0x986c5e), -0.62, 2.65, -0.24, group);
-      box(0.44, 0.12, 0.44, snow, -0.62, 3.08, -0.24, group);
-      box(0.57, 0.94, 0.08, mat(0x5a3830), 0, 0.47, 0.94, group);
+      const siding = mat(color, { bumpMap: woodTexture, bumpScale: 0.07 });
+      const trim = mat(0xc8b69b, { bumpMap: woodTexture, bumpScale: 0.04 });
+      box(2.2, 1.85, 1.8, siding, 0, 0.98, 0, group);
+      const gable = new T.Shape();
+      gable.moveTo(-1.1, 0);
+      gable.lineTo(1.1, 0);
+      gable.lineTo(0, 0.83);
+      gable.closePath();
+      mesh(new T.ExtrudeGeometry(gable, { depth: 1.8, bevelEnabled: false }), siding, 0, 1.9, -0.9, group);
+      for (const side of [-1, 1]) {
+        const panel = box(1.53, 0.13, 2.15, dark, side * 0.58, 2.31, 0, group);
+        panel.rotation.z = -side * 0.65;
+        const cap = box(1.59, 0.13, 2.2, snow, side * 0.58, 2.4, 0, group);
+        cap.rotation.z = -side * 0.65;
+        box(0.1, 1.85, 0.12, trim, side * 1.05, 0.98, 0.94, group);
+      }
+      for (let i = 0; i < 9; i++) {
+        box(2.2, 0.025, 0.018, dark, 0, 0.15 + i * 0.2, 0.912, group);
+        box(0.018, 0.025, 1.8, dark, 1.11, 0.15 + i * 0.2, 0, group);
+      }
+      box(0.35, 1.15, 0.38, mat(0x6a5246, { bumpMap: woodTexture, bumpScale: 0.06 }), -0.62, 2.85, -0.24, group);
+      box(0.46, 0.12, 0.49, snow, -0.62, 3.46, -0.24, group);
+      box(0.66, 1.06, 0.12, trim, 0, 0.52, 0.94, group);
+      box(0.55, 0.95, 0.14, mat(0x4a2920, { bumpMap: woodTexture, bumpScale: 0.06 }), 0, 0.48, 0.99, group);
       mesh(new T.SphereGeometry(0.045, 8, 6), gold, 0.18, 0.48, 1, group);
       for (const wx of [-0.69, 0.69]) {
         box(0.48, 0.52, 0.04, windowMat, wx, 1.15, 0.925, group);
+        box(0.58, 0.62, 0.05, trim, wx, 1.15, 0.91, group);
         box(0.04, 0.56, 0.06, snow, wx, 1.15, 0.96, group);
         box(0.52, 0.04, 0.06, snow, wx, 1.15, 0.96, group);
         box(0.6, 0.07, 0.12, snow, wx, 1.46, 0.96, group);
@@ -110,13 +158,39 @@
       group.position.set(x, 0, z);
       group.scale.setScalar(scale);
       village.add(group);
-      mesh(new T.CylinderGeometry(0.17, 0.22, 0.8, 8), trunk, 0, 0.4, 0, group);
-      for (let i = 0; i < 3; i++) {
-        const radius = 1.05 - i * 0.2;
-        const y = 0.95 + i * 0.62;
-        mesh(new T.ConeGeometry(radius, 1.55, 9), i % 2 ? pineDark : pine, 0, y, 0, group);
-        mesh(new T.ConeGeometry(radius * 1.02, 0.48, 9), snow, 0, y + 0.57, 0, group);
+      mesh(new T.CylinderGeometry(0.07, 0.19, 3.2, 9), trunk, 0, 1.6, 0, group);
+      const branchCount = 8 * 3 + 7 * 3 + 6 * 3;
+      const branches = new T.InstancedMesh(new T.ConeGeometry(1, 1, 7), pine, branchCount);
+      const snowBranches = new T.InstancedMesh(new T.SphereGeometry(1, 8, 6), snow, branchCount);
+      branches.castShadow = true;
+      branches.receiveShadow = true;
+      snowBranches.castShadow = true;
+      snowBranches.receiveShadow = true;
+      group.add(branches, snowBranches);
+      const transform = new T.Object3D();
+      let index = 0;
+      for (let level = 0; level < 9; level++) {
+        const y = 0.55 + level * 0.28;
+        const length = 1.15 * (1 - level / 11);
+        const count = 8 - Math.floor(level / 3);
+        for (let i = 0; i < count; i++) {
+          const angle = i * Math.PI * 2 / count + level * 0.8;
+          const direction = new T.Vector3(Math.cos(angle), -0.24, Math.sin(angle)).normalize();
+          transform.position.set(direction.x * length * 0.48, y - 0.1, direction.z * length * 0.48);
+          transform.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), direction);
+          transform.scale.set(0.17 + length * 0.16, length, 0.17 + length * 0.16);
+          transform.updateMatrix();
+          branches.setMatrixAt(index, transform.matrix);
+          branches.setColorAt(index, new T.Color(level % 2 ? 0xb4c6b7 : 0xffffff));
+          transform.position.set(direction.x * length * 0.47, y + 0.025, direction.z * length * 0.47);
+          transform.rotation.set(0, -angle, 0);
+          transform.scale.set(length * 0.4, 0.055, 0.12 + length * 0.04);
+          transform.updateMatrix();
+          snowBranches.setMatrixAt(index, transform.matrix);
+          index++;
+        }
       }
+      mesh(new T.ConeGeometry(0.18, 0.48, 9), pine, 0, 3.04, 0, group);
       return group;
     }
     tree(-4.2, -2.5, 0.85);
@@ -124,7 +198,27 @@
     tree(3.9, -1.6, 1.03);
     tree(4.4, 1.0, 0.66);
     tree(-4.45, 2.45, 0.56);
+    tree(-7.3, -4.8, 1.45);
+    tree(6.8, -5.8, 1.8);
+    tree(4.5, -7.6, 1.35);
+    tree(-4.5, -8.3, 1.65);
+    tree(-8.1, 1.5, 1.2);
+    tree(8.5, 1.5, 1.5);
     const mainTree = tree(2.35, 0.35, 1.15);
+
+    const lanternMetal = mat(0x302d28, { metalness: 0.65, roughness: 0.45 });
+    const lanternGlass = mat(0xffd69a, { emissive: 0xff9b37, emissiveIntensity: 3 });
+    const lamp = new T.Group();
+    lamp.position.set(-1.35, 0, 1.9);
+    village.add(lamp);
+    mesh(new T.CylinderGeometry(0.055, 0.1, 2.2, 12), lanternMetal, 0, 1.1, 0, lamp);
+    box(0.4, 0.09, 0.4, lanternMetal, 0, 2.22, 0, lamp);
+    box(0.29, 0.42, 0.29, lanternGlass, 0, 2.46, 0, lamp);
+    box(0.42, 0.1, 0.42, lanternMetal, 0, 2.7, 0, lamp);
+    mesh(new T.ConeGeometry(0.33, 0.23, 4), snow, 0, 2.85, 0, lamp).rotation.y = Math.PI / 4;
+    const lampLight = new T.PointLight(0xffa243, 12, 6);
+    lampLight.position.set(0, 2.45, 0);
+    lamp.add(lampLight);
 
     const starShape = new T.Shape();
     for (let i = 0; i < 10; i++) {
@@ -148,6 +242,15 @@
       const radius = 0.8 * (1 - level * 0.55);
       mesh(new T.SphereGeometry(0.065, 8, 6), i % 3 ? gold : red,
         Math.cos(angle) * radius, 0.8 + level * 2.15, Math.sin(angle) * radius, mainTree);
+    }
+    const fairyLights = [];
+    const fairyMaterial = new T.MeshBasicMaterial({ color: new T.Color(0xffcc75).multiplyScalar(3), toneMapped: false });
+    for (let i = 0; i < 36; i++) {
+      const level = i / 36;
+      const angle = i * 0.75;
+      const radius = 0.92 * (1 - level * 0.65);
+      fairyLights.push(mesh(new T.SphereGeometry(0.035, 8, 6), fairyMaterial,
+        Math.cos(angle) * radius, 0.55 + level * 2.4, Math.sin(angle) * radius, mainTree));
     }
 
     const present = new T.Group();
@@ -208,8 +311,9 @@
     for (let i = 0; i < 22; i++) {
       const angle = i * 2.4;
       const radius = 2.1 + (i % 3) * 0.15;
-      mesh(new T.SphereGeometry(0.07 + (i % 3) * 0.02, 7, 5), snowSide,
-        Math.cos(angle) * radius - 1, 0.09, Math.sin(angle) * radius + 1.5, village);
+      const drift = mesh(new T.SphereGeometry(0.07 + (i % 3) * 0.02, 8, 6), snow,
+        Math.cos(angle) * radius - 1, 0.01, Math.sin(angle) * radius + 1.5, village);
+      drift.scale.set(1.4, 0.35, 1.8);
     }
 
     const flakesCount = 340;
@@ -226,33 +330,68 @@
     }));
     scene.add(flakes);
 
-    let openingAt = 0;
-    let closingAt = 0;
+    let composer;
+    let ambientOcclusion;
+    try {
+      if (!window.ThreePostprocessing) throw new Error("Les effets visuels n’ont pas pu être chargés.");
+      const P = window.ThreePostprocessing;
+      composer = new P.EffectComposer(renderer);
+      composer.addPass(new P.RenderPass(scene, camera));
+      ambientOcclusion = new P.SSAOPass(scene, camera, 1, 1, 12);
+      ambientOcclusion.kernelRadius = 5;
+      ambientOcclusion.minDistance = 0.005;
+      ambientOcclusion.maxDistance = 0.12;
+      composer.addPass(ambientOcclusion);
+      composer.addPass(new P.UnrealBloomPass(new T.Vector2(1, 1), 0.35, 0.55, 1.0));
+      composer.addPass(new P.OutputPass());
+    } catch (error) {
+      console.error("Les effets visuels ne sont pas disponibles :", error);
+      status.textContent = "Certains effets visuels ne sont pas disponibles sur cet appareil.";
+      if (composer) composer.dispose();
+      composer = null;
+    }
+    function render() {
+      if (composer) {
+        try {
+          composer.render();
+          return;
+        } catch (error) {
+          console.error("Les effets visuels ont échoué :", error);
+          status.textContent = "Certains effets visuels ne sont pas disponibles sur cet appareil.";
+          composer.dispose();
+          composer = null;
+        }
+      }
+      renderer.render(scene, camera);
+    }
+
+    let presentProgress = 0;
+    let presentTarget = 0;
+    function updatePresent(progress) {
+      const ease = 1 - Math.pow(1 - progress, 3);
+      lid.position.y = 1.2 + ease * 0.8;
+      lid.position.x = ease * 1.9;
+      lid.position.z = -ease * 0.35;
+      lid.rotation.z = ease * 0.65;
+      heart.scale.setScalar(1.7 * ease);
+      heart.position.y = 1.25 + 1.55 * ease;
+      heartGlow.intensity = 5 * ease;
+    }
     openPresent = () => {
+      presentTarget = 1;
       if (reducedMotion) {
-        lid.position.y = 2.1;
-        lid.rotation.z = 0.6;
-        heart.scale.setScalar(1.7);
-        heart.position.y = 2.8;
-        heartGlow.intensity = 5;
-        renderer.render(scene, camera);
-      } else {
-        openingAt = performance.now();
-        closingAt = 0;
+        presentProgress = 1;
+        updatePresent(presentProgress);
+        render();
       }
     };
     resetPresent = () => {
+      presentTarget = 0;
       if (reducedMotion) {
-        lid.position.set(0, 1.2, 0);
-        lid.rotation.set(0, 0, 0);
-        heart.scale.setScalar(0);
-        heart.position.y = 1.25;
-        heartGlow.intensity = 0;
-      } else {
-        closingAt = performance.now();
-        openingAt = 0;
+        presentProgress = 0;
+        updatePresent(presentProgress);
+        render();
       }
-      if (reducedMotion) renderer.render(scene, camera);
     };
 
     function resize() {
@@ -260,11 +399,16 @@
       const height = sceneElement.clientHeight;
       if (!width || !height) return;
       camera.aspect = width / height;
-      camera.position.set(11, 9, 17);
-      camera.lookAt(0, 1, 0);
+      camera.position.set(10, 6.7, 16);
+      camera.lookAt(0, 1.3, 0);
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
-      renderer.render(scene, camera);
+      if (composer) {
+        ambientOcclusion.ssaoMaterial.uniforms.cameraProjectionMatrix.value.copy(camera.projectionMatrix);
+        ambientOcclusion.ssaoMaterial.uniforms.cameraInverseProjectionMatrix.value.copy(camera.projectionMatrixInverse);
+        composer.setSize(width, height);
+      }
+      render();
     }
     window.addEventListener("resize", resize);
     resize();
@@ -274,46 +418,26 @@
       function animate(now) {
         const delta = Math.min((now - previous) / 1000, 0.05);
         previous = now;
-        village.rotation.y = Math.sin(now * 0.00016) * 0.09;
+        village.rotation.y = Math.sin(now * 0.00012) * 0.035;
         starGlow.intensity = 4 + Math.sin(now * 0.003) * 1.5;
         heart.rotation.y = Math.sin(now * 0.0015) * 0.08;
-        heart.position.y = 2.8 + Math.sin(now * 0.002) * 0.07;
         heartMaterial.emissiveIntensity = 0.65 + Math.sin(now * 0.003) * 0.2;
+        for (let i = 0; i < fairyLights.length; i++) {
+          fairyLights[i].scale.setScalar(0.8 + 0.2 * Math.sin(now * 0.003 + i));
+        }
         for (let i = 0; i < flakesCount; i++) {
           positions[i * 3 + 1] -= delta * (0.4 + (i % 5) * 0.08);
           if (positions[i * 3 + 1] < -1) positions[i * 3 + 1] = 14;
         }
         flakeGeometry.attributes.position.needsUpdate = true;
-        if (openingAt) {
-          const progress = Math.min((now - openingAt) / 1200, 1);
-          const ease = 1 - Math.pow(1 - progress, 3);
-          lid.position.y = 1.2 + ease * 1.7;
-          lid.position.x = ease * 0.8;
-          lid.rotation.z = ease * 0.9;
-          heart.scale.setScalar(1.7 * ease);
-          heart.position.y = 1.25 + 1.55 * ease;
-          heartGlow.intensity = 5 * ease;
-          if (progress === 1) openingAt = 0;
-        }
-        if (closingAt) {
-          const progress = Math.min((now - closingAt) / 700, 1);
-          const ease = Math.pow(1 - progress, 2);
-          lid.position.y = 1.2 + 1.7 * ease;
-          lid.position.x = 0.8 * ease;
-          lid.rotation.z = 0.9 * ease;
-          heart.scale.setScalar(1.7 * ease);
-          heart.position.y = 1.25 + 1.55 * ease;
-          heartGlow.intensity = 5 * ease;
-          if (progress === 1) {
-            closingAt = 0;
-            lid.position.set(0, 1.2, 0);
-            lid.rotation.set(0, 0, 0);
-            heart.scale.setScalar(0);
-            heart.position.y = 1.25;
-            heartGlow.intensity = 0;
-          }
-        }
-        renderer.render(scene, camera);
+        presentProgress = T.MathUtils.clamp(
+          presentProgress + Math.sign(presentTarget - presentProgress) * delta / 1.1,
+          Math.min(presentProgress, presentTarget),
+          Math.max(presentProgress, presentTarget)
+        );
+        updatePresent(presentProgress);
+        heart.position.y += Math.sin(now * 0.002) * 0.07 * presentProgress;
+        render();
         requestAnimationFrame(animate);
       }
       requestAnimationFrame(animate);
