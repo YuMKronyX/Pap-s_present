@@ -6,15 +6,21 @@
   <meta name="theme-color" content="#091522">
   <title>Un Noël pour toi, Papa</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><text y=%2250%22 font-size=%2250%22>🎄</text></svg>">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=immersive-1">
   <script defer src="vendor/three.min.js"></script>
   <script defer src="vendor/three-postprocessing.js"></script>
-  <script defer src="scene.js"></script>
+  <script defer src="vendor/three-gltf-loader.js"></script>
+  <script defer src="scene.js?v=immersive-1"></script>
 </head>
 <body>
   <main class="experience">
     <div class="sky" aria-hidden="true"></div>
-    <div class="scene" id="scene" aria-hidden="true"></div>
+    <div class="scene" id="scene" aria-hidden="true">
+      <div class="scene-placeholder" id="scene-placeholder">
+        <span>♥</span>
+        <small>La magie arrive…</small>
+      </div>
+    </div>
 
     <header class="topline">
       <span>Une petite surprise pour toi</span>
@@ -30,6 +36,7 @@
       </button>
       <p class="hint"><span aria-hidden="true">✧</span> Appuie pour découvrir la surprise</p>
       <p class="scene-status" id="scene-status" role="status"></p>
+      <noscript><p class="scene-status">Active JavaScript dans Safari pour découvrir la surprise. ♥</p></noscript>
     </section>
 
     <div class="scene-caption" aria-hidden="true"><span>✦</span> Un peu de magie, juste pour toi</div>
