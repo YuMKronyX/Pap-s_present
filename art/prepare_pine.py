@@ -1,4 +1,4 @@
-"""Optimize Poly Haven's CC0 pine model for the Blender village."""
+"""Optimize Poly Haven's CC0 fir model for the Blender village."""
 
 import sys
 from pathlib import Path
@@ -13,10 +13,10 @@ bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 bpy.ops.import_scene.gltf(filepath=str(SOURCE))
 for obj in list(bpy.context.scene.objects):
-    if obj.name != "pine_sapling_small_a":
+    if obj.name != "fir_sapling_a":
         bpy.data.objects.remove(obj, do_unlink=True)
 
-pine = bpy.data.objects["pine_sapling_small_a"]
+pine = bpy.data.objects["fir_sapling_a"]
 pine.name = "VillagePine"
 pine.location = (0, 0, 0)
 bpy.context.view_layer.objects.active = pine

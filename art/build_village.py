@@ -28,23 +28,31 @@ pine_objects = []
 
 
 def textured_surface(shader, color, kind, seed):
-    if kind == "photo_wood":
+    if kind in {"photo_wood", "photo_snow"}:
         nodes = shader.id_data.nodes
         links = shader.id_data.links
+        prefix = "weathered_plank_siding" if kind == "photo_wood" else "snow_02"
         albedo = nodes.new("ShaderNodeTexImage")
         albedo.image = bpy.data.images.load(
-            str(ROOT / "art" / "textures" / "weathered_plank_siding_diff_1k.jpg"), check_existing=True
+            str(ROOT / "art" / "textures" / f"{prefix}_diff_1k.jpg"), check_existing=True
         )
         links.new(albedo.outputs["Color"], shader.inputs["Base Color"])
         normal_texture = nodes.new("ShaderNodeTexImage")
         normal_texture.image = bpy.data.images.load(
-            str(ROOT / "art" / "textures" / "weathered_plank_siding_nor_gl_1k.jpg"), check_existing=True
+            str(ROOT / "art" / "textures" / f"{prefix}_nor_gl_1k.jpg"), check_existing=True
         )
         normal_texture.image.colorspace_settings.name = "Non-Color"
         normal_map = nodes.new("ShaderNodeNormalMap")
-        normal_map.inputs["Strength"].default_value = 0.45
+        normal_map.inputs["Strength"].default_value = 0.45 if kind == "photo_wood" else 0.18
         links.new(normal_texture.outputs["Color"], normal_map.inputs["Color"])
         links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
+        if kind == "photo_snow":
+            roughness = nodes.new("ShaderNodeTexImage")
+            roughness.image = bpy.data.images.load(
+                str(ROOT / "art" / "textures" / f"{prefix}_rough_1k.jpg"), check_existing=True
+            )
+            roughness.image.colorspace_settings.name = "Non-Color"
+            links.new(roughness.outputs["Color"], shader.inputs["Roughness"])
         return
     rng = np.random.default_rng(seed)
     size = 256
@@ -83,7 +91,7 @@ def material(name, color, roughness=0.8, metallic=0.0, emission=None, texture=No
 
 
 materials = {
-    "snow": material("Neige", (0.79, 0.87, 0.92), 0.92, texture="snow", seed=1),
+    "snow": material("Neige", (0.79, 0.87, 0.92), 0.92, texture="photo_snow", seed=1),
     "snow_shadow": material("Neige bleutée", (0.62, 0.73, 0.80), 0.94),
     "wood": material("Bois brun", (0.20, 0.095, 0.045), texture="photo_wood", seed=2),
     "wood_dark": material("Bois sombre", (0.085, 0.042, 0.025), texture="wood", seed=3),
@@ -323,7 +331,8 @@ for name, batch in batches.items():
                     u, v = vertex.x, vertex.z
                 else:
                     u, v = vertex.y, vertex.z
-                uv.data[index].uv = (u * 0.7, v * 0.7)
+                repeat = 0.18 if name == "snow" else 0.7
+                uv.data[index].uv = (u * repeat, v * repeat)
     obj = bpy.data.objects.new(name, geometry)
     bpy.context.collection.objects.link(obj)
     geometry.materials.append(materials[name])

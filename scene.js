@@ -27,6 +27,8 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 2 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.outputColorSpace = T.SRGBColorSpace;
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.9;
@@ -43,7 +45,7 @@
     const moonlight = new T.DirectionalLight(0xb9d3ff, 2.0);
     moonlight.position.set(-5, 14, 8);
     moonlight.castShadow = true;
-    moonlight.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
+    moonlight.shadow.mapSize.set(mobile ? 768 : 1536, mobile ? 768 : 1536);
     Object.assign(moonlight.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11 });
     moonlight.shadow.bias = -0.0003;
     moonlight.shadow.normalBias = 0.025;
@@ -225,6 +227,54 @@
     lampLight.position.set(0, 2.45, 0);
     lamp.add(lampLight);
 
+    const lightVolumeMaterial = new T.ShaderMaterial({
+      uniforms: { localCamera: { value: new T.Vector3() } },
+      vertexShader: `
+        varying vec3 localPosition;
+        void main() {
+          localPosition = position;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 localCamera;
+        varying vec3 localPosition;
+        void main() {
+          vec3 ray = normalize(localPosition - localCamera);
+          vec3 invRay = 1.0 / ray;
+          vec3 a = (vec3(-0.5) - localCamera) * invRay;
+          vec3 b = (vec3(0.5) - localCamera) * invRay;
+          vec3 nearHit = min(a, b);
+          vec3 farHit = max(a, b);
+          float start = max(max(nearHit.x, nearHit.y), max(nearHit.z, 0.0));
+          float end = min(min(farHit.x, farHit.y), farHit.z);
+          if (end <= start) discard;
+          float stepLength = (end - start) / 8.0;
+          float scattering = 0.0;
+          for (int i = 0; i < 8; i++) {
+            vec3 p = localCamera + ray * (start + (float(i) + 0.5) * stepLength);
+            float height = 0.5 - p.y;
+            float radius = 0.05 + height * 0.43;
+            float beam = 1.0 - smoothstep(radius * 0.35, radius, length(p.xz));
+            scattering += beam * exp(-height * 1.5) * stepLength;
+          }
+          gl_FragColor = vec4(1.0, 0.55, 0.22, min(scattering * 0.38, 0.22));
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: T.BackSide,
+      toneMapped: false
+    });
+    const lightVolume = new T.Mesh(new T.BoxGeometry(1, 1, 1), lightVolumeMaterial);
+    lightVolume.position.set(0, 1.28, 0);
+    lightVolume.scale.set(2.4, 2.34, 2.4);
+    lightVolume.onBeforeRender = (currentRenderer, currentScene, currentCamera) => {
+      currentCamera.getWorldPosition(lightVolumeMaterial.uniforms.localCamera.value);
+      lightVolume.worldToLocal(lightVolumeMaterial.uniforms.localCamera.value);
+    };
+    lamp.add(lightVolume);
+
     const starShape = new T.Shape();
     for (let i = 0; i < 10; i++) {
       const angle = Math.PI / 2 + i * Math.PI / 5;
@@ -290,8 +340,8 @@
       color: 0xf04451,
       emissive: 0x9f1029,
       emissiveIntensity: 0.7,
-      metalness: 0.18,
-      roughness: 0.25
+      metalness: 0.28,
+      roughness: 0.18
     });
     const heart = mesh(
       new T.ExtrudeGeometry(heartShape, {
@@ -324,7 +374,7 @@
       drift.scale.set(1.4, 0.35, 1.8);
     }
 
-    const flakesCount = 480;
+    const flakesCount = mobile ? 480 : 700;
     const positions = new Float32Array(flakesCount * 3);
     for (let i = 0; i < flakesCount; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 22;
@@ -333,8 +383,18 @@
     }
     const flakeGeometry = new T.BufferGeometry();
     flakeGeometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+    const flakeCanvas = document.createElement("canvas");
+    flakeCanvas.width = flakeCanvas.height = 32;
+    const flakeContext = flakeCanvas.getContext("2d");
+    const flakeGradient = flakeContext.createRadialGradient(16, 16, 0, 16, 16, 16);
+    flakeGradient.addColorStop(0, "rgba(255,255,255,1)");
+    flakeGradient.addColorStop(0.35, "rgba(255,255,255,0.8)");
+    flakeGradient.addColorStop(1, "rgba(255,255,255,0)");
+    flakeContext.fillStyle = flakeGradient;
+    flakeContext.fillRect(0, 0, 32, 32);
+    const flakeTexture = new T.CanvasTexture(flakeCanvas);
     const flakes = new T.Points(flakeGeometry, new T.PointsMaterial({
-      color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false
+      color: 0xffffff, map: flakeTexture, size: 0.12, transparent: true, opacity: 0.9, depthWrite: false
     }));
     scene.add(flakes);
 
@@ -352,7 +412,7 @@
         ambientOcclusion.maxDistance = 0.12;
         composer.addPass(ambientOcclusion);
       }
-      composer.addPass(new P.UnrealBloomPass(new T.Vector2(1, 1), mobile ? 0.2 : 0.35, 0.55, 1.0));
+      composer.addPass(new P.UnrealBloomPass(new T.Vector2(1, 1), mobile ? 0.32 : 0.45, 0.55, 0.85));
       composer.addPass(new P.OutputPass());
     } catch (error) {
       console.error("Les effets visuels ne sont pas disponibles :", error);
@@ -375,9 +435,42 @@
       renderer.render(scene, camera);
     }
 
+    let reflectionTarget;
+    function updateReflections() {
+      const cubeTarget = new T.WebGLCubeRenderTarget(mobile ? 64 : 128);
+      const cubeCamera = new T.CubeCamera(0.1, 60, cubeTarget);
+      const generator = new T.PMREMGenerator(renderer);
+      const shadowAutoUpdate = renderer.shadowMap.autoUpdate;
+      const previousEnvironment = scene.environment;
+      try {
+        scene.environment = null;
+        cubeCamera.position.set(0.1, 2.0, 2.85);
+        renderer.shadowMap.autoUpdate = false;
+        cubeCamera.update(renderer, scene);
+        const nextTarget = generator.fromCubemap(cubeTarget.texture);
+        scene.environment = nextTarget.texture;
+        if (reflectionTarget) reflectionTarget.dispose();
+        reflectionTarget = nextTarget;
+        render();
+      } catch (error) {
+        scene.environment = previousEnvironment;
+        console.error("Les reflets ne sont pas disponibles :", error);
+        status.textContent = "Les reflets ne sont pas disponibles sur cet appareil.";
+      } finally {
+        renderer.shadowMap.autoUpdate = shadowAutoUpdate;
+        cubeTarget.dispose();
+        generator.dispose();
+      }
+    }
+
     let presentProgress = 0;
     let presentTarget = 0;
+    let shadowProgress = -1;
     function updatePresent(progress) {
+      if (progress !== shadowProgress) {
+        renderer.shadowMap.needsUpdate = true;
+        shadowProgress = progress;
+      }
       const ease = 1 - Math.pow(1 - progress, 3);
       lid.position.y = 1.2 + ease * 0.8;
       lid.position.x = ease * 1.9;
@@ -438,9 +531,10 @@
 
     if (location.protocol === "file:") {
       status.textContent = "Aperçu simplifié hors ligne : utilise un serveur local ou le site pour voir le décor Blender.";
+      setTimeout(updateReflections, 0);
     } else if (window.ThreeGLTFLoader) {
       const loader = new window.ThreeGLTFLoader();
-      loader.load("art/village.glb?v=blender-1", gltf => {
+      loader.load("art/village.glb?v=cinema-1", gltf => {
         gltf.scene.traverse(object => {
           if (object.isMesh) {
             object.castShadow = true;
@@ -453,14 +547,18 @@
         environment.traverse(object => {
           if (object.geometry) object.geometry.dispose();
         });
+        renderer.shadowMap.needsUpdate = true;
         render();
+        setTimeout(updateReflections, 0);
       }, undefined, error => {
         console.error("Le décor Blender n’a pas pu être chargé :", error);
         status.textContent = "Le décor Blender n’a pas pu être chargé ; le village simplifié reste disponible.";
+        setTimeout(updateReflections, 0);
       });
     } else {
       console.error("Le chargeur glTF n’est pas disponible.");
       status.textContent = "Le décor Blender n’a pas pu être chargé ; le village simplifié reste disponible.";
+      setTimeout(updateReflections, 0);
     }
 
     renderer.domElement.addEventListener("webglcontextlost", event => {
@@ -475,14 +573,20 @@
       resize();
       placeholder.hidden = true;
       status.textContent = reducedMotion ? "Le mouvement réduit est activé : le cadeau s’ouvre sans animation." : "";
+      setTimeout(updateReflections, 0);
     });
 
     if (!reducedMotion) {
       let previous = performance.now();
+      let previousShadow = 0;
       function animate(now) {
         const elapsed = Math.max(0, (now - previous) / 1000);
         const delta = Math.min(elapsed, 0.05);
         previous = now;
+        if (now - previousShadow > 500) {
+          renderer.shadowMap.needsUpdate = true;
+          previousShadow = now;
+        }
         village.rotation.y = Math.sin(now * 0.0003) * 0.1;
         starGlow.intensity = 4 + Math.sin(now * 0.003) * 1.5;
         heart.rotation.y = Math.sin(now * 0.0015) * 0.08;
@@ -492,6 +596,7 @@
         }
         for (let i = 0; i < flakesCount; i++) {
           positions[i * 3 + 1] -= delta * (0.8 + (i % 5) * 0.12);
+          positions[i * 3] += delta * Math.sin(now * 0.001 + i) * 0.09;
           if (positions[i * 3 + 1] < -1) positions[i * 3 + 1] = 14;
         }
         flakeGeometry.attributes.position.needsUpdate = true;
