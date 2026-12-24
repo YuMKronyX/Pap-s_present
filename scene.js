@@ -3,7 +3,9 @@
   const hint = document.querySelector(".hint");
   const status = document.getElementById("scene-status");
   const sceneElement = document.getElementById("scene");
+  const placeholder = document.getElementById("scene-placeholder");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const mobile = window.matchMedia("(max-width: 700px)").matches;
   let openPresent = () => {};
   let resetPresent = () => {};
 
@@ -17,11 +19,12 @@
     else resetPresent();
   });
 
+  function initialize() {
   try {
     if (!window.THREE) throw new Error("Three.js n’a pas pu être chargé.");
     const T = window.THREE;
     const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 2 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.outputColorSpace = T.SRGBColorSpace;
@@ -40,7 +43,7 @@
     const moonlight = new T.DirectionalLight(0xb9d3ff, 2.0);
     moonlight.position.set(-5, 14, 8);
     moonlight.castShadow = true;
-    moonlight.shadow.mapSize.set(1024, 1024);
+    moonlight.shadow.mapSize.set(mobile ? 512 : 1024, mobile ? 512 : 1024);
     Object.assign(moonlight.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11 });
     moonlight.shadow.bias = -0.0003;
     moonlight.shadow.normalBias = 0.025;
@@ -240,8 +243,9 @@
       const level = i / 25;
       const angle = i * 2.4;
       const radius = 0.8 * (1 - level * 0.55);
-      mesh(new T.SphereGeometry(0.065, 8, 6), i % 3 ? gold : red,
+      const ornament = mesh(new T.SphereGeometry(0.065, 8, 6), i % 3 ? gold : red,
         Math.cos(angle) * radius, 0.8 + level * 2.15, Math.sin(angle) * radius, mainTree);
+      ornament.castShadow = false;
     }
     const fairyLights = [];
     const fairyMaterial = new T.MeshBasicMaterial({ color: new T.Color(0xffcc75).multiplyScalar(3), toneMapped: false });
@@ -249,8 +253,10 @@
       const level = i / 36;
       const angle = i * 0.75;
       const radius = 0.92 * (1 - level * 0.65);
-      fairyLights.push(mesh(new T.SphereGeometry(0.035, 8, 6), fairyMaterial,
-        Math.cos(angle) * radius, 0.55 + level * 2.4, Math.sin(angle) * radius, mainTree));
+      const light = mesh(new T.SphereGeometry(0.035, 8, 6), fairyMaterial,
+        Math.cos(angle) * radius, 0.55 + level * 2.4, Math.sin(angle) * radius, mainTree);
+      light.castShadow = false;
+      fairyLights.push(light);
     }
 
     const present = new T.Group();
@@ -316,7 +322,7 @@
       drift.scale.set(1.4, 0.35, 1.8);
     }
 
-    const flakesCount = 340;
+    const flakesCount = 480;
     const positions = new Float32Array(flakesCount * 3);
     for (let i = 0; i < flakesCount; i++) {
       positions[i * 3] = (Math.random() - 0.5) * 22;
@@ -326,7 +332,7 @@
     const flakeGeometry = new T.BufferGeometry();
     flakeGeometry.setAttribute("position", new T.BufferAttribute(positions, 3));
     const flakes = new T.Points(flakeGeometry, new T.PointsMaterial({
-      color: 0xffffff, size: 0.065, transparent: true, opacity: 0.8, depthWrite: false
+      color: 0xffffff, size: 0.09, transparent: true, opacity: 0.9, depthWrite: false
     }));
     scene.add(flakes);
 
@@ -337,12 +343,14 @@
       const P = window.ThreePostprocessing;
       composer = new P.EffectComposer(renderer);
       composer.addPass(new P.RenderPass(scene, camera));
-      ambientOcclusion = new P.SSAOPass(scene, camera, 1, 1, 12);
-      ambientOcclusion.kernelRadius = 5;
-      ambientOcclusion.minDistance = 0.005;
-      ambientOcclusion.maxDistance = 0.12;
-      composer.addPass(ambientOcclusion);
-      composer.addPass(new P.UnrealBloomPass(new T.Vector2(1, 1), 0.35, 0.55, 1.0));
+      if (!mobile) {
+        ambientOcclusion = new P.SSAOPass(scene, camera, 1, 1, 12);
+        ambientOcclusion.kernelRadius = 5;
+        ambientOcclusion.minDistance = 0.005;
+        ambientOcclusion.maxDistance = 0.12;
+        composer.addPass(ambientOcclusion);
+      }
+      composer.addPass(new P.UnrealBloomPass(new T.Vector2(1, 1), mobile ? 0.2 : 0.35, 0.55, 1.0));
       composer.addPass(new P.OutputPass());
     } catch (error) {
       console.error("Les effets visuels ne sont pas disponibles :", error);
@@ -394,31 +402,59 @@
       }
     };
 
+    let previousWidth = 0;
+    let previousHeight = 0;
     function resize() {
       const width = sceneElement.clientWidth;
       const height = sceneElement.clientHeight;
       if (!width || !height) return;
+      if (width === previousWidth && height === previousHeight) return;
+      previousWidth = width;
+      previousHeight = height;
       camera.aspect = width / height;
       camera.position.set(10, 6.7, 16);
       camera.lookAt(0, 1.3, 0);
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
-      if (composer) {
+      if (composer && ambientOcclusion) {
         ambientOcclusion.ssaoMaterial.uniforms.cameraProjectionMatrix.value.copy(camera.projectionMatrix);
         ambientOcclusion.ssaoMaterial.uniforms.cameraInverseProjectionMatrix.value.copy(camera.projectionMatrixInverse);
+      }
+      if (composer) {
         composer.setSize(width, height);
       }
       render();
     }
     window.addEventListener("resize", resize);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(sceneElement);
     resize();
+    placeholder.hidden = true;
+    if (reducedMotion && !status.textContent) {
+      status.textContent = "Le mouvement réduit est activé : le cadeau s’ouvre sans animation.";
+    }
+    if (button.getAttribute("aria-expanded") === "true") openPresent();
+
+    renderer.domElement.addEventListener("webglcontextlost", event => {
+      event.preventDefault();
+      placeholder.hidden = false;
+      placeholder.querySelector("small").textContent = "Je t’aime, Papa";
+      status.textContent = "La scène 3D a été interrompue. Recharge la page pour réessayer.";
+    });
+    renderer.domElement.addEventListener("webglcontextrestored", () => {
+      previousWidth = 0;
+      previousHeight = 0;
+      resize();
+      placeholder.hidden = true;
+      status.textContent = reducedMotion ? "Le mouvement réduit est activé : le cadeau s’ouvre sans animation." : "";
+    });
 
     if (!reducedMotion) {
       let previous = performance.now();
       function animate(now) {
-        const delta = Math.min((now - previous) / 1000, 0.05);
+        const elapsed = Math.max(0, (now - previous) / 1000);
+        const delta = Math.min(elapsed, 0.05);
         previous = now;
-        village.rotation.y = Math.sin(now * 0.00012) * 0.035;
+        village.rotation.y = Math.sin(now * 0.0003) * 0.1;
         starGlow.intensity = 4 + Math.sin(now * 0.003) * 1.5;
         heart.rotation.y = Math.sin(now * 0.0015) * 0.08;
         heartMaterial.emissiveIntensity = 0.65 + Math.sin(now * 0.003) * 0.2;
@@ -426,12 +462,12 @@
           fairyLights[i].scale.setScalar(0.8 + 0.2 * Math.sin(now * 0.003 + i));
         }
         for (let i = 0; i < flakesCount; i++) {
-          positions[i * 3 + 1] -= delta * (0.4 + (i % 5) * 0.08);
+          positions[i * 3 + 1] -= delta * (0.8 + (i % 5) * 0.12);
           if (positions[i * 3 + 1] < -1) positions[i * 3 + 1] = 14;
         }
         flakeGeometry.attributes.position.needsUpdate = true;
         presentProgress = T.MathUtils.clamp(
-          presentProgress + Math.sign(presentTarget - presentProgress) * delta / 1.1,
+          presentProgress + Math.sign(presentTarget - presentProgress) * elapsed / 1.1,
           Math.min(presentProgress, presentTarget),
           Math.max(presentProgress, presentTarget)
         );
@@ -444,6 +480,9 @@
     }
   } catch (error) {
     console.error("La scène 3D n’a pas pu démarrer :", error);
+    placeholder.querySelector("small").textContent = "Je t’aime, Papa";
     status.textContent = "Le village 3D n’est pas disponible sur cet appareil, mais la surprise t’attend quand même. Je t’aime, Papa. ♥";
   }
+  }
+  requestAnimationFrame(() => setTimeout(initialize, 0));
 })();

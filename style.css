@@ -22,7 +22,7 @@ button:focus-visible { outline: 2px solid #ffd798; outline-offset: 5px; }
 .sky {
   position: absolute;
   inset: 0;
-  z-index: -2;
+  z-index: 0;
   background:
     radial-gradient(ellipse at 70% 42%, #274a59 0%, #142e3c 28%, transparent 58%),
     radial-gradient(ellipse at 8% 100%, #312b35 0%, transparent 40%),
@@ -40,14 +40,45 @@ button:focus-visible { outline: 2px solid #ffd798; outline-offset: 5px; }
 
 .scene {
   position: absolute;
-  z-index: -1;
+  z-index: 1;
   inset: 4% 0 5% 34%;
+  -webkit-mask-image: radial-gradient(ellipse 65% 70% at 50% 50%, #000 45%, transparent 78%);
   mask-image: radial-gradient(ellipse 65% 70% at 50% 50%, #000 45%, transparent 78%);
 }
-.scene canvas { display: block; width: 100%; height: 100%; }
+.scene canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.scene-placeholder {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: #f5d1a5;
+  text-align: center;
+  pointer-events: none;
+}
+.scene-placeholder span {
+  color: #e85362;
+  font-size: clamp(75px, 16vw, 130px);
+  line-height: 1;
+  text-shadow: 0 0 45px #e8536280;
+  animation: heartbeat 1.5s ease-in-out infinite;
+}
+.scene-placeholder small {
+  margin-top: 15px;
+  font: 11px/1.4 Arial, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.scene-placeholder[hidden] { display: none; }
+@keyframes heartbeat {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.09); }
+}
 
 .topline, .bottomline {
   position: absolute;
+  z-index: 3;
   left: clamp(24px, 5vw, 82px);
   right: clamp(24px, 5vw, 82px);
   display: flex;
@@ -64,6 +95,8 @@ button:focus-visible { outline: 2px solid #ffd798; outline-offset: 5px; }
 .bottomline span:nth-child(2) { color: #e3b46d; font-size: 16px; }
 
 .intro {
+  position: relative;
+  z-index: 2;
   width: min(460px, 39vw);
   min-height: 100svh;
   margin-left: clamp(24px, 7.5vw, 120px);
@@ -135,6 +168,7 @@ h1 em { color: #edc58e; font-weight: normal; }
 .scene-status { max-width: 300px; color: #f6dbb0; }
 .scene-caption {
   position: absolute;
+  z-index: 2;
   right: 6%;
   bottom: 12%;
   color: #cfdbd4;
@@ -143,27 +177,37 @@ h1 em { color: #edc58e; font-weight: normal; }
 .scene-caption span { color: #e9c08a; margin-right: 6px; }
 
 @media (max-width: 700px) {
-  .experience { min-height: 850px; min-height: max(850px, 100svh); }
-  .topline { top: 23px; font-size: 9px; }
+  .experience { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+  .topline { top: 20px; font-size: 9px; }
   .topline span:first-child { max-width: 185px; }
   .intro {
     min-height: 0;
     width: auto;
-    margin: 0 26px;
-    padding: 110px 0 0;
+    margin: 0 24px;
+    padding: 72px 0 0;
   }
-  .eyebrow { margin-bottom: 14px; font-size: 9px; }
-  h1 { font-size: clamp(64px, 16vw, 90px); }
-  .intro-copy { max-width: 310px; margin: 18px 0 22px; font-size: 16px; }
-  .open-gift { min-height: 54px; }
-  .button-arrow { width: 35px; height: 35px; }
-  .scene { inset: auto -12% 48px -12%; height: 48%; }
-  .scene-caption { bottom: 60px; right: 26px; font-size: 13px; }
-  .bottomline { bottom: 20px; font-size: 8px; }
+  .eyebrow { margin-bottom: 10px; font-size: 9px; }
+  h1 { font-size: clamp(54px, 14vw, 72px); }
+  .intro-copy { max-width: 310px; margin: 12px 0 16px; font-size: 15px; line-height: 1.5; }
+  .open-gift { min-height: 50px; }
+  .button-arrow { width: 33px; height: 33px; }
+  .hint, .scene-status { margin-top: 10px; }
+  .scene {
+    position: relative;
+    order: 2;
+    inset: auto;
+    flex: 1 0 270px;
+    width: 100%;
+    min-height: 270px;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .scene-caption { display: none; }
+  .bottomline { position: relative; order: 3; inset: auto; padding: 12px 24px 18px; font-size: 8px; }
 }
 @media (max-width: 370px) {
-  .intro { padding-top: 85px; }
-  .scene { height: 43%; }
+  .intro { padding-top: 64px; }
+  h1 { font-size: 52px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
