@@ -23,8 +23,8 @@
   try {
     if (!window.THREE) throw new Error("Three.js n’a pas pu être chargé.");
     const T = window.THREE;
-    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 2 : 1.5));
+    const renderer = new T.WebGLRenderer({ antialias: !mobile, alpha: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.5));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -38,8 +38,12 @@
     scene.background = new T.Color(0x142a37);
     scene.fog = new T.FogExp2(0x142a37, 0.035);
     const camera = new T.PerspectiveCamera(36, 1, 0.1, 100);
-    camera.position.set(10, 6.7, 16);
-    camera.lookAt(0, 1.3, 0);
+    const pointer = new T.Vector2();
+    const cameraBase = new T.Vector3();
+    const cameraTarget = new T.Vector3();
+    const cameraStart = performance.now();
+    camera.position.set(13, 9, 23);
+    camera.lookAt(0, mobile ? 2.6 : 1.3, 0);
 
     scene.add(new T.HemisphereLight(0x9ab8d5, 0x253436, 1.25));
     const moonlight = new T.DirectionalLight(0xb9d3ff, 2.0);
@@ -563,6 +567,19 @@
 
     let previousWidth = 0;
     let previousHeight = 0;
+    function placeCamera(now = performance.now()) {
+      const entrance = reducedMotion ? 1 : T.MathUtils.clamp((now - cameraStart) / 2400, 0, 1);
+      const ease = 1 - Math.pow(1 - entrance, 4);
+      const startScale = 1.3 - 0.3 * ease;
+      const orbit = reducedMotion ? 0 : Math.sin(now * 0.00018) * 0.16;
+      camera.position.set(
+        cameraBase.x * startScale + orbit + pointer.x * 0.38,
+        cameraBase.y + (1 - ease) * 2.6 - pointer.y * 0.28,
+        cameraBase.z * startScale + pointer.y * 0.12
+      );
+      camera.lookAt(cameraTarget.x + pointer.x * 0.12, cameraTarget.y, cameraTarget.z);
+    }
+
     function resize() {
       const width = sceneElement.clientWidth;
       const height = sceneElement.clientHeight;
@@ -571,8 +588,14 @@
       previousWidth = width;
       previousHeight = height;
       camera.aspect = width / height;
-      camera.position.set(10, 6.7, 16);
-      camera.lookAt(0, 1.3, 0);
+      if (mobile) {
+        cameraBase.set(8.5, 7.8, 22);
+        cameraTarget.set(0, 3.0, 0);
+      } else {
+        cameraBase.set(11.5, 6.9, 16);
+        cameraTarget.set(-2.4, 1.35, 0);
+      }
+      placeCamera();
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
       if (composer && ambientOcclusion) {
@@ -585,6 +608,10 @@
       render();
     }
     window.addEventListener("resize", resize);
+    window.addEventListener("pointermove", event => {
+      if (reducedMotion || event.pointerType === "touch") return;
+      pointer.set(event.clientX / innerWidth * 2 - 1, event.clientY / innerHeight * 2 - 1);
+    }, { passive: true });
     if (window.ResizeObserver) new ResizeObserver(resize).observe(sceneElement);
     resize();
     placeholder.hidden = true;
@@ -598,7 +625,7 @@
       setTimeout(updateReflections, 0);
     } else if (window.ThreeGLTFLoader) {
       const loader = new window.ThreeGLTFLoader();
-      const model = mobile ? "art/village-mobile.glb?v=details-1" : "art/village.glb?v=details-1";
+      const model = mobile ? "art/village-mobile.glb?v=immersive-1" : "art/village.glb?v=immersive-1";
       loader.load(model, gltf => {
         gltf.scene.traverse(object => {
           if (object.isMesh) {
@@ -644,7 +671,12 @@
     if (!reducedMotion) {
       let previous = performance.now();
       let previousShadow = 0;
+      let previousFrame = 0;
       function animate(now) {
+        requestAnimationFrame(animate);
+        const frameInterval = mobile ? 50 : 33;
+        if (document.hidden || now - previousFrame < frameInterval) return;
+        previousFrame = now;
         const elapsed = Math.max(0, (now - previous) / 1000);
         const delta = Math.min(elapsed, 0.05);
         previous = now;
@@ -653,6 +685,8 @@
           previousShadow = now;
         }
         village.rotation.y = Math.sin(now * 0.0003) * 0.1;
+        placeCamera(now);
+        camera.updateMatrixWorld();
         starGlow.intensity = 4 + Math.sin(now * 0.003) * 1.5;
         heart.rotation.y = Math.sin(now * 0.0015) * 0.08;
         heartMaterial.emissiveIntensity = 0.65 + Math.sin(now * 0.003) * 0.2;
@@ -673,7 +707,6 @@
         updatePresent(presentProgress);
         heart.position.y += Math.sin(now * 0.002) * 0.07 * presentProgress;
         render();
-        requestAnimationFrame(animate);
       }
       requestAnimationFrame(animate);
     }
