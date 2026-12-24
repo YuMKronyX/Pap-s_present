@@ -97,6 +97,25 @@
       return mesh(new T.BoxGeometry(w, h, d), material, x, y, z, parent);
     }
 
+    function roundedBox(w, h, d, radius, material, x, y, z, parent) {
+      const geometry = new T.BoxGeometry(w, h, d, 8, 8, 8);
+      const positions = geometry.attributes.position;
+      const normals = geometry.attributes.normal;
+      const core = new T.Vector3();
+      const offset = new T.Vector3();
+      for (let i = 0; i < positions.count; i++) {
+        core.set(
+          T.MathUtils.clamp(positions.getX(i), -w / 2 + radius, w / 2 - radius),
+          T.MathUtils.clamp(positions.getY(i), -h / 2 + radius, h / 2 - radius),
+          T.MathUtils.clamp(positions.getZ(i), -d / 2 + radius, d / 2 - radius)
+        );
+        offset.set(positions.getX(i) - core.x, positions.getY(i) - core.y, positions.getZ(i) - core.z).normalize();
+        normals.setXYZ(i, offset.x, offset.y, offset.z);
+        positions.setXYZ(i, core.x + offset.x * radius, core.y + offset.y * radius, core.z + offset.z * radius);
+      }
+      return mesh(geometry, material, x, y, z, parent);
+    }
+
     const village = new T.Group();
     scene.add(village);
     const environment = new T.Group();
@@ -315,18 +334,63 @@
     present.position.set(0.1, 0, 2.85);
     present.rotation.y = -0.18;
     village.add(present);
-    box(1.45, 1.08, 1.26, red, 0, 0.57, 0, present);
+    const giftWrap = new T.MeshPhysicalMaterial({
+      color: 0x9f3030, roughness: 0.75, sheen: 0.4, sheenRoughness: 0.7,
+      sheenColor: new T.Color(0xf6b8aa)
+    });
+    const textureLoader = new T.TextureLoader();
+    for (const [file, property] of [
+      ["velour_velvet_diff_1k.jpg", "map"],
+      ["velour_velvet_nor_gl_1k.jpg", "normalMap"],
+      ["velour_velvet_rough_1k.jpg", "roughnessMap"]
+    ]) {
+      textureLoader.load(`art/textures/${file}`, texture => {
+        if (property === "map") {
+          texture.colorSpace = T.SRGBColorSpace;
+          giftWrap.color.set(0xffffff);
+        }
+        giftWrap[property] = texture;
+        giftWrap.normalScale.set(0.25, 0.25);
+        giftWrap.needsUpdate = true;
+        render();
+      }, undefined, error => {
+        console.error(`La texture du cadeau ${file} n’a pas pu être chargée :`, error);
+        status.textContent = "Certaines textures du cadeau ne sont pas disponibles ; une version simplifiée est affichée.";
+      });
+    }
+    roundedBox(1.45, 1.08, 1.26, 0.045, giftWrap, 0, 0.57, 0, present);
     box(0.22, 1.1, 1.28, gold, 0, 0.57, 0, present);
     box(1.47, 1.1, 0.2, gold, 0, 0.57, 0, present);
     const lid = new T.Group();
     lid.position.y = 1.2;
     present.add(lid);
-    box(1.58, 0.28, 1.38, red, 0, 0, 0, lid);
+    roundedBox(1.58, 0.28, 1.38, 0.04, giftWrap, 0, 0, 0, lid);
     box(0.22, 0.3, 1.4, gold, 0, 0, 0, lid);
     box(1.6, 0.3, 0.2, gold, 0, 0, 0, lid);
     for (const side of [-1, 1]) {
-      const bow = mesh(new T.TorusGeometry(0.22, 0.065, 8, 20), gold, side * 0.21, 0.23, 0, lid);
-      bow.rotation.z = side * 0.65;
+      const vertices = [];
+      const uvs = [];
+      const indices = [];
+      const segments = 32;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments * Math.PI * 2;
+        const x = side * (0.04 + 0.46 * Math.sin(t / 2));
+        const y = 0.24 + 0.2 * Math.sin(t / 2) + 0.09 * Math.sin(t);
+        vertices.push(x, y, -0.08, x, y, 0.08);
+        uvs.push(i / segments, 0, i / segments, 1);
+        if (i < segments) {
+          const a = i * 2;
+          indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+        }
+      }
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+      geometry.setAttribute("uv", new T.Float32BufferAttribute(uvs, 2));
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      const ribbon = gold.clone();
+      ribbon.side = T.DoubleSide;
+      mesh(geometry, ribbon, 0, 0, 0, lid);
     }
     mesh(new T.SphereGeometry(0.11, 12, 8), gold, 0, 0.2, 0, lid);
 
@@ -534,7 +598,8 @@
       setTimeout(updateReflections, 0);
     } else if (window.ThreeGLTFLoader) {
       const loader = new window.ThreeGLTFLoader();
-      loader.load("art/village.glb?v=cinema-1", gltf => {
+      const model = mobile ? "art/village-mobile.glb?v=details-1" : "art/village.glb?v=details-1";
+      loader.load(model, gltf => {
         gltf.scene.traverse(object => {
           if (object.isMesh) {
             object.castShadow = true;

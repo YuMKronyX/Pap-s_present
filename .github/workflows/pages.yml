@@ -31,7 +31,9 @@ jobs:
           cp index.html style.css scene.js site/
           cp -R vendor site/
           mkdir site/art
-          cp art/village.glb site/art/
+          cp art/village{,-mobile}.glb site/art/
+          mkdir site/art/textures
+          cp art/textures/velour_velvet_{diff,nor_gl,rough}_1k.jpg site/art/textures/
       - name: Envoyer les fichiers du site
         uses: actions/upload-pages-artifact@v3
         with:

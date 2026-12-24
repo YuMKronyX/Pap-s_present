@@ -8,15 +8,17 @@ Sur petit écran, la scène utilise une résolution adaptée aux écrans haute d
 
 La lanterne utilise un petit volume de lumière calculé par échantillonnage, et les matériaux brillants reflètent une capture statique du village. Les flocons sont animés et les ombres filtrées ; ces effets restent des approximations temps réel plutôt qu'un rendu photoréaliste hors ligne.
 
-Le fichier source est `art/village.blend` et le modèle chargé par le site est `art/village.glb`. Le script `art/build_village.py` permet de les régénérer avec Blender 4.0 et son module d'export glTF :
+Les chalets procéduraux utilisent des textures photographiques projetées sur leurs faces. Le cadeau dispose d'un matériau de velours texturé et d'un ruban modélisé séparément pour conserver son animation. La forêt utilise trois variantes de sapins et des modèles simplifiés à l'arrière-plan ; sur petit écran, seul le sapin décoré conserve les modèles détaillés.
+
+Le fichier source est `art/village.blend` ; le site charge `art/village.glb` ou `art/village-mobile.glb` selon la taille de l'écran. Le script `art/build_village.py` permet de les régénérer avec Blender 4.0 et son module d'export glTF :
 
 ```sh
 blender -b --python art/build_village.py
 ```
 
-Le sapin optimisé `art/pine_source.blend` et les textures de bois sont inclus. Pour recréer le sapin, télécharger séparément le modèle glTF 1K [Fir Sapling](https://polyhaven.com/a/fir_sapling), puis exécuter `blender -b --python art/prepare_pine.py -- chemin/vers/fir_sapling_1k.gltf` avant de reconstruire le village.
+Les sapins optimisés `art/pine_source.blend` et les textures sont inclus. Pour recréer les sapins, télécharger séparément le modèle glTF 1K [Fir Sapling](https://polyhaven.com/a/fir_sapling), puis exécuter `blender -b --python art/prepare_pine.py -- chemin/vers/fir_sapling_1k.gltf` avant de reconstruire le village.
 
-Ressources sous licence CC0 : « Fir Sapling » par Rico Cilliers et Rob Tuytel, [« Snow 02 »](https://polyhaven.com/a/snow_02) par Rob Tuytel et [« Weathered Plank Siding »](https://polyhaven.com/a/weathered_plank_siding) par Dimitrios Savva, via Poly Haven.
+Ressources sous licence CC0 via Poly Haven : « Fir Sapling » par Rico Cilliers et Rob Tuytel, [« Snow 02 »](https://polyhaven.com/a/snow_02) et [« Brown Planks 03 »](https://polyhaven.com/a/brown_planks_03) par Rob Tuytel, [« Weathered Plank Siding »](https://polyhaven.com/a/weathered_plank_siding) par Dimitrios Savva, et [« Velour Velvet »](https://polyhaven.com/a/velour_velvet) par Rico Cilliers et colormass.
 
 Pour voir le décor Blender en local, servir le dossier avec `python3 -m http.server`, puis ouvrir l'adresse indiquée par le serveur. L'ouverture directe de `index.html` dans le navigateur affiche le décor simplifié, car les navigateurs peuvent bloquer le chargement du modèle local.
 

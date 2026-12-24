@@ -14,6 +14,7 @@ from mathutils import Euler, Vector
 ROOT = Path(__file__).resolve().parents[1]
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 GLB = Path(ARGS[0]).resolve() if ARGS else ROOT / "art" / "village.glb"
+MOBILE_GLB = GLB.with_name(f"{GLB.stem}-mobile{GLB.suffix}")
 BLEND = ROOT / "art" / "village.blend"
 PREVIEW = Path(ARGS[1]).resolve() if len(ARGS) > 1 else None
 random.seed(25)
@@ -22,16 +23,19 @@ bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 
 with bpy.data.libraries.load(str(ROOT / "art" / "pine_source.blend"), link=False) as (source, target):
-    target.objects = ["VillagePine"]
-pine_template = target.objects[0]
+    target.objects = [f"VillageFir_{suffix}{distance}"
+                      for distance in ("", "_distant") for suffix in "abc"]
+pine_templates = target.objects
 pine_objects = []
+mobile_replacements = []
 
 
 def textured_surface(shader, color, kind, seed):
-    if kind in {"photo_wood", "photo_snow"}:
+    if kind in {"photo_wood", "photo_planks", "photo_snow"}:
         nodes = shader.id_data.nodes
         links = shader.id_data.links
-        prefix = "weathered_plank_siding" if kind == "photo_wood" else "snow_02"
+        prefix = {"photo_wood": "weathered_plank_siding",
+                  "photo_planks": "brown_planks_03", "photo_snow": "snow_02"}[kind]
         albedo = nodes.new("ShaderNodeTexImage")
         albedo.image = bpy.data.images.load(
             str(ROOT / "art" / "textures" / f"{prefix}_diff_1k.jpg"), check_existing=True
@@ -43,7 +47,7 @@ def textured_surface(shader, color, kind, seed):
         )
         normal_texture.image.colorspace_settings.name = "Non-Color"
         normal_map = nodes.new("ShaderNodeNormalMap")
-        normal_map.inputs["Strength"].default_value = 0.45 if kind == "photo_wood" else 0.18
+        normal_map.inputs["Strength"].default_value = 0.18 if kind == "photo_snow" else 0.45
         links.new(normal_texture.outputs["Color"], normal_map.inputs["Color"])
         links.new(normal_map.outputs["Normal"], shader.inputs["Normal"])
         if kind == "photo_snow":
@@ -95,7 +99,7 @@ materials = {
     "snow_shadow": material("Neige bleutée", (0.62, 0.73, 0.80), 0.94),
     "wood": material("Bois brun", (0.20, 0.095, 0.045), texture="photo_wood", seed=2),
     "wood_dark": material("Bois sombre", (0.085, 0.042, 0.025), texture="wood", seed=3),
-    "wood_light": material("Bois clair", (0.33, 0.18, 0.08), texture="wood", seed=4),
+    "wood_light": material("Bois clair", (0.33, 0.18, 0.08), texture="photo_planks", seed=4),
     "redwood": material("Bois rouge", (0.27, 0.075, 0.047), texture="photo_wood", seed=5),
     "roof": material("Ardoise", (0.075, 0.09, 0.105), 0.9, texture="stone", seed=6),
     "stone": material("Pierre", (0.24, 0.21, 0.19), 0.96, texture="stone", seed=7),
@@ -211,6 +215,13 @@ def house(x, y, scale, wood):
         for side in (-1, 1):
             b(choice, (0, side * 0.91, z), (2.2, 0.12, 0.12))
             b(choice, (side * 1.08, 0, z + 0.025), (0.12, 1.95, 0.12))
+    # A shallow porch adds depth and detail around the front door.
+    b("wood_dark", (0, -1.33, 0.09), (1.48, 0.88, 0.18))
+    b("wood_light", (0, -1.83, 0.055), (1.13, 0.28, 0.11))
+    for side in (-1, 1):
+        b("wood_dark", (side * 0.62, -1.62, 1.0), (0.1, 0.1, 1.9))
+    b("wood_dark", (0, -1.47, 1.95), (1.46, 0.62, 0.12))
+    b("snow", (0, -1.47, 2.04), (1.52, 0.68, 0.09))
     # Ridge runs front to back; two layered roof planes carry irregular snow.
     for side in (-1, 1):
         rotation = (0, side * 0.66, 0)
@@ -256,20 +267,30 @@ def house(x, y, scale, wood):
     b("snow", (-0.62, 0.32, 3.36), (0.51, 0.54, 0.1))
 
 
-def tree(x, y, scale, decorated=False):
+def tree(x, y, scale, decorated=False, variant=0, distant=False):
     def p(v):
         return (x + v[0] * scale, y + v[1] * scale, v[2] * scale)
 
     rotation = random.uniform(0, math.tau)
+    pine_template = pine_templates[variant + (3 if distant else 0)]
     pine = pine_template.copy()
     pine.data = pine_template.data
-    pine.name = "Pine"
+    tier = "center" if decorated else ("far" if distant else "near")
+    pine.name = f"Fir_{tier}_{variant}"
     pine.location = (x, y, 0)
     pine.rotation_euler.z = rotation
-    pine.scale = (scale * 2.8, scale * 2.8, scale * 2.62)
+    size = scale * (1, 1.36, 1.76)[variant]
+    pine.scale = (size * 2.8, size * 2.8, size * 2.62)
     bpy.context.collection.objects.link(pine)
     pine_objects.append(pine)
+    if not decorated and not distant:
+        mobile_replacements.append((pine, pine_templates[variant + 3].data))
     if decorated:
+        second_layer = pine.copy()
+        second_layer.data = pine.data
+        second_layer.rotation_euler.z += math.pi * 0.63
+        bpy.context.collection.objects.link(second_layer)
+        pine_objects.append(second_layer)
         for i in range(65):
             height = random.uniform(0.7, 3.0)
             angle = i * 2.4
@@ -293,15 +314,22 @@ ground()
 house(-2.55, 1.55, 1.03, "redwood")
 house(1.65, 2.45, 0.83, "wood")
 house(-3.9, -1.05, 0.58, "wood_light")
-for x, y, scale, decorated in [
+for index, (x, y, scale, decorated) in enumerate([
     (-4.2, 2.5, 0.85, False), (-0.2, 3.4, 0.7, False),
     (3.9, 1.6, 1.03, False), (4.4, -1.0, 0.66, False),
     (-4.45, -2.45, 0.56, False), (-7.3, 4.8, 1.45, False),
     (6.8, 5.8, 1.8, False), (4.5, 7.6, 1.35, False),
     (-4.5, 8.3, 1.65, False), (-8.1, -1.5, 1.2, False),
     (8.5, -1.5, 1.5, False), (2.35, -0.35, 1.15, True),
-]:
-    tree(x, y, scale, decorated)
+]):
+    tree(x, y, scale, decorated, variant=0 if decorated else index % 3)
+
+for index, (x, y, scale) in enumerate([
+    (-10.0, 4.0, 1.3), (-9.0, 7.5, 1.7), (-6.5, 10.0, 1.4),
+    (-1.9, 9.5, 1.5), (1.1, 10.5, 1.6), (7.2, 9.0, 1.4),
+    (10.5, 5.5, 1.6), (-10.5, -4.5, 1.25), (10.8, -4.5, 1.35),
+]):
+    tree(x, y, scale, variant=index % 3, distant=True)
 
 for i in range(75):
     angle = random.uniform(0, math.tau)
@@ -322,17 +350,17 @@ for name, batch in batches.items():
     if name in {"snow", "wood", "wood_dark", "wood_light", "redwood", "roof", "stone", "stone_light"}:
         uv = geometry.uv_layers.new(name="Surface")
         for polygon in geometry.polygons:
-            axis = max(range(3), key=lambda index: abs(polygon.normal[index]))
+            normal = polygon.normal
+            axis = max(range(3), key=lambda index: abs(normal[index]))
+            guide = Vector((0, 1, 0)) if axis == 0 else Vector((1, 0, 0))
+            tangent = (guide - normal * guide.dot(normal)).normalized()
+            bitangent = normal.cross(tangent).normalized()
+            if (axis == 2 and bitangent.y < 0) or (axis != 2 and bitangent.z < 0):
+                bitangent.negate()
             for index in polygon.loop_indices:
                 vertex = geometry.vertices[geometry.loops[index].vertex_index].co
-                if axis == 2:
-                    u, v = vertex.x, vertex.y
-                elif axis == 1:
-                    u, v = vertex.x, vertex.z
-                else:
-                    u, v = vertex.y, vertex.z
                 repeat = 0.18 if name == "snow" else 0.7
-                uv.data[index].uv = (u * repeat, v * repeat)
+                uv.data[index].uv = (vertex.dot(tangent) * repeat, vertex.dot(bitangent) * repeat)
     obj = bpy.data.objects.new(name, geometry)
     bpy.context.collection.objects.link(obj)
     geometry.materials.append(materials[name])
@@ -371,7 +399,15 @@ for obj in model_objects:
 bpy.context.view_layer.objects.active = model_objects[0]
 bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", use_selection=True,
                           export_apply=False, export_materials="EXPORT")
+original_geometry = [(obj, obj.data) for obj, _ in mobile_replacements]
+for obj, geometry in mobile_replacements:
+    obj.data = geometry
+bpy.ops.export_scene.gltf(filepath=str(MOBILE_GLB), export_format="GLB", use_selection=True,
+                          export_apply=False, export_materials="EXPORT")
+for obj, geometry in original_geometry:
+    obj.data = geometry
 if PREVIEW:
     bpy.context.scene.render.filepath = str(PREVIEW)
     bpy.ops.render.render(write_still=True)
 print("VILLAGE_EXPORTED", GLB, os.path.getsize(GLB))
+print("MOBILE_EXPORTED", MOBILE_GLB, os.path.getsize(MOBILE_GLB))
