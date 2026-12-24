@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22><text y=%2250%22 font-size=%2250%22>🎄</text></svg>">
+  <title>Pour toi, Papa</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --green: #173f35;
+      --red: #b7352e;
+      --gold: #d7b66a;
+      --cream: #f7f0df;
+      --ink: #24342e;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(215,182,106,.18), transparent 24rem),
+        linear-gradient(145deg, #102f27, #1b4a3d 60%, #10362c);
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    .snow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      overflow: hidden;
+    }
+    .flake {
+      position: absolute;
+      top: -20px;
+      color: white;
+      opacity: .72;
+      animation: fall linear infinite;
+    }
+    @keyframes fall {
+      to { transform: translate3d(var(--drift), 110vh, 0) rotate(360deg); }
+    }
+    .scene {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 28px 18px;
+    }
+    .card {
+      position: relative;
+      width: min(860px, 96vw);
+      min-height: 620px;
+      padding: clamp(28px, 6vw, 72px);
+      overflow: hidden;
+      border: 1px solid rgba(215,182,106,.72);
+      border-radius: 22px;
+      background:
+        linear-gradient(rgba(247,240,223,.96), rgba(247,240,223,.96)),
+        repeating-linear-gradient(45deg, transparent 0 8px, rgba(183,53,46,.03) 8px 9px);
+      box-shadow: 0 24px 70px rgba(0,0,0,.32), inset 0 0 0 8px #f7f0df, inset 0 0 0 9px rgba(215,182,106,.7);
+      opacity: 0;
+      transform: translateY(24px) scale(.98);
+      animation: arrive 1s cubic-bezier(.2,.8,.2,1) .25s forwards;
+    }
+    @keyframes arrive {
+      to { opacity: 1; transform: none; }
+    }
+    .corner {
+      position: absolute;
+      width: 120px;
+      height: 120px;
+      opacity: .14;
+      border: 2px solid var(--red);
+      transform: rotate(45deg);
+    }
+    .corner.one { left: -78px; top: -78px; }
+    .corner.two { right: -78px; bottom: -78px; }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--red);
+      font: 700 12px/1.2 Arial, sans-serif;
+      letter-spacing: .28em;
+      text-transform: uppercase;
+    }
+    h1 {
+      max-width: 650px;
+      margin: 0;
+      color: var(--green);
+      font-size: clamp(48px, 9vw, 88px);
+      line-height: .92;
+      letter-spacing: -.055em;
+    }
+    h1 em {
+      display: block;
+      color: var(--red);
+      font-weight: normal;
+    }
+    .rule {
+      width: 100%;
+      height: 1px;
+      margin: 32px 0;
+      background: linear-gradient(90deg, var(--gold), transparent);
+    }
+    .letter {
+      max-width: 610px;
+      padding-bottom: 125px;
+      font-size: clamp(17px, 2.5vw, 21px);
+      line-height: 1.62;
+    }
+    .letter p { margin: 0 0 18px; }
+    .signature {
+      color: var(--red);
+      font-size: clamp(27px, 5vw, 38px);
+      font-style: italic;
+    }
+    .gift {
+      position: absolute;
+      right: clamp(24px, 7vw, 62px);
+      bottom: clamp(24px, 5vw, 48px);
+      width: 128px;
+      height: 128px;
+      border: 0;
+      border-radius: 50%;
+      color: var(--cream);
+      background: var(--red);
+      box-shadow: 0 12px 28px rgba(183,53,46,.28);
+      cursor: pointer;
+      font: 700 13px/1.25 Arial, sans-serif;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      transition: transform .2s, box-shadow .2s;
+    }
+    .gift:hover { transform: translateY(-5px) rotate(-2deg); box-shadow: 0 18px 34px rgba(183,53,46,.35); }
+    .gift:active { transform: scale(.96); }
+    .gift span { display: block; margin-top: 6px; font-size: 28px; }
+    .message {
+      position: absolute;
+      right: clamp(18px, 5vw, 48px);
+      bottom: clamp(18px, 4vw, 38px);
+      max-width: 300px;
+      padding: 20px 22px;
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      background: #fffaf0;
+      box-shadow: 0 16px 40px rgba(36,52,46,.18);
+      opacity: 0;
+      transform: translateY(12px) scale(.96);
+      pointer-events: none;
+      transition: .35s cubic-bezier(.2,.8,.2,1);
+    }
+    .message.show { opacity: 1; transform: none; pointer-events: auto; }
+    .message strong { display: block; color: var(--red); margin-bottom: 5px; }
+    .close {
+      position: absolute;
+      right: 8px;
+      top: 6px;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+      color: #7a807d;
+    }
+    @media (max-width: 680px) {
+      .scene { padding: 12px; align-items: start; }
+      .card { min-height: calc(100vh - 24px); border-radius: 16px; }
+      .letter { padding-bottom: 130px; }
+      .gift { width: 108px; height: 108px; }
+      .message { right: 18px; bottom: 18px; max-width: calc(100% - 36px); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .flake { display: none; }
+      .card { animation: none; opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="snow" aria-hidden="true" id="snow"></div>
+  <main class="scene">
+    <article class="card" aria-label="Carte de Noël pour Papa">
+      <div class="corner one"></div>
+      <div class="corner two"></div>
+      <p class="eyebrow">Joyeux Noël · 2026</p>
+      <h1>Pour toi, <em>Papa.</em></h1>
+      <div class="rule"></div>
+      <div class="letter">
+        <p>Papa, je ne te le dis peut-être pas assez, mais je suis vraiment fier de t’avoir comme père. Le temps passe, je grandis, et pourtant tu resteras toujours mon papa — quelqu’un que j’admire et sur qui je sais que je peux compter.</p>
+        <p>Je ne mesure pas toujours tout ce que tu fais pour moi. Derrière les habitudes du quotidien, il y a tes efforts, tes sacrifices et toutes ces choses que tu fais sans en parler. Je les remarque, même si je ne trouve pas toujours les mots pour te le dire.</p>
+        <p>Ta présence compte énormément, même dans les moments les plus simples. Tu m’as transmis des valeurs qui me suivront toute ma vie, et je t’en suis profondément reconnaissant.</p>
+        <p>Je ne suis pas toujours le meilleur pour exprimer ce que je ressens, mais je t’aime, je te respecte et tu as une place essentielle dans ma vie. Je te souhaite tout le bonheur que tu m’as donné.</p>
+        <p class="signature">Joyeux Noël, Papa. Je t’aime.</p>
+      </div>
+      <button class="gift" id="gift" type="button" aria-expanded="false">
+        Ouvre-moi <span aria-hidden="true">🎁</span>
+      </button>
+      <aside class="message" id="message" role="status">
+        <button class="close" id="close" type="button" aria-label="Fermer">×</button>
+        <strong>Et si je ne le dis pas assez...</strong>
+        Je suis fier d’être ton fils. Merci pour tout ce que tu fais, même en silence. ❤️
+      </aside>
+    </article>
+  </main>
+  <script>
+    const snow = document.getElementById("snow");
+    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!prefersReduced) {
+      for (let i = 0; i < 48; i++) {
+        const flake = document.createElement("span");
+        flake.className = "flake";
+        flake.textContent = i % 5 ? "•" : "❄";
+        flake.style.left = Math.random() * 100 + "vw";
+        flake.style.fontSize = (8 + Math.random() * 12) + "px";
+        flake.style.setProperty("--drift", ((Math.random() - .5) * 180) + "px");
+        flake.style.animationDuration = (7 + Math.random() * 12) + "s";
+        flake.style.animationDelay = (-Math.random() * 18) + "s";
+        snow.appendChild(flake);
+      }
+    }
+
+    const gift = document.getElementById("gift");
+    const message = document.getElementById("message");
+    const close = document.getElementById("close");
+    gift.addEventListener("click", () => {
+      message.classList.add("show");
+      gift.style.opacity = ".18";
+      gift.setAttribute("aria-expanded", "true");
+    });
+    close.addEventListener("click", () => {
+      message.classList.remove("show");
+      gift.style.opacity = "1";
+      gift.setAttribute("aria-expanded", "false");
+      gift.focus();
+    });
+  </script>
+</body>
+</html>
