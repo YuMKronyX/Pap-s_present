@@ -1,4 +1,4 @@
-# Un Noël pour Papa
+# Un Noël pour Maman
 
 Une carte de Noël interactive avec un village 3D créé dans Blender et un cœur qui s'élève d'un cadeau. Le site publié est prévu pour Safari sur iPhone.
 
@@ -26,8 +26,8 @@ Pour voir le décor Blender en local, servir le dossier avec `python3 -m http.se
 
 Pour ouvrir la surprise dans Safari sans transférer de fichiers :
 
-1. Dans les paramètres du dépôt, ouvrir **Pages** et sélectionner **GitHub Actions** comme source de publication. GitHub Pages pour un dépôt privé nécessite une offre GitHub compatible.
-2. Fusionner les modifications sur `main`, puis attendre la fin de l'action **Publier la surprise**. Si nécessaire, lancer cette action manuellement depuis l'onglet **Actions**.
-3. Ouvrir sur l'iPhone l'URL affichée dans les paramètres **Pages** ou dans le résultat de l'action.
+1. Dans les paramètres du dépôt, ouvrir **Pages** et sélectionner la branche `main` et le dossier `/ (root)` comme source.
+2. Après chaque mise à jour de `main`, attendre la fin de la publication.
+3. Ouvrir sur l'iPhone l'URL affichée dans les paramètres **Pages**.
 
 Le site publié peut être accessible publiquement même si le dépôt est privé. Seuls les fichiers nécessaires au site sont publiés.

@@ -656,7 +656,7 @@
     renderer.domElement.addEventListener("webglcontextlost", event => {
       event.preventDefault();
       placeholder.hidden = false;
-      placeholder.querySelector("small").textContent = "Je t’aime, Papa";
+      placeholder.querySelector("small").textContent = "Je t’aime, Maman";
       status.textContent = "La scène 3D a été interrompue. Recharge la page pour réessayer.";
     });
     renderer.domElement.addEventListener("webglcontextrestored", () => {
@@ -712,8 +712,8 @@
     }
   } catch (error) {
     console.error("La scène 3D n’a pas pu démarrer :", error);
-    placeholder.querySelector("small").textContent = "Je t’aime, Papa";
-    status.textContent = "Le village 3D n’est pas disponible sur cet appareil, mais la surprise t’attend quand même. Je t’aime, Papa. ♥";
+    placeholder.querySelector("small").textContent = "Je t’aime, Maman";
+    status.textContent = "Le village 3D n’est pas disponible sur cet appareil, mais la surprise t’attend quand même. Je t’aime, Maman. ♥";
   }
   }
   requestAnimationFrame(() => setTimeout(initialize, 0));
