@@ -1,7 +1,6 @@
 (() => {
   const button = document.getElementById("open-gift");
-  const dialog = document.getElementById("letter");
-  const closeButton = document.getElementById("close-letter");
+  const hint = document.querySelector(".hint");
   const status = document.getElementById("scene-status");
   const sceneElement = document.getElementById("scene");
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -9,17 +8,13 @@
   let resetPresent = () => {};
 
   button.addEventListener("click", () => {
-    button.disabled = true;
-    openPresent();
-    window.setTimeout(() => {
-      button.disabled = false;
-      dialog.showModal();
-    }, reducedMotion ? 0 : 1400);
-  });
-  closeButton.addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => {
-    resetPresent();
-    button.focus();
+    const opening = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(opening));
+    button.querySelector("span").textContent = opening ? "Refermer le cadeau" : "Ouvrir ton cadeau";
+    button.setAttribute("aria-label", opening ? "Refermer le cadeau" : "Ouvrir ton cadeau");
+    hint.lastChild.textContent = opening ? " Un cœur rien que pour toi" : " Appuie pour découvrir la surprise";
+    if (opening) openPresent();
+    else resetPresent();
   });
 
   try {
@@ -174,6 +169,42 @@
     }
     mesh(new T.SphereGeometry(0.11, 12, 8), gold, 0, 0.2, 0, lid);
 
+    const heartShape = new T.Shape();
+    heartShape.moveTo(0, -0.82);
+    heartShape.bezierCurveTo(-0.2, -0.62, -1, -0.05, -1, 0.48);
+    heartShape.bezierCurveTo(-1, 1.12, -0.18, 1.2, 0, 0.62);
+    heartShape.bezierCurveTo(0.18, 1.2, 1, 1.12, 1, 0.48);
+    heartShape.bezierCurveTo(1, -0.05, 0.2, -0.62, 0, -0.82);
+    const heartMaterial = new T.MeshStandardMaterial({
+      color: 0xf04451,
+      emissive: 0x9f1029,
+      emissiveIntensity: 0.7,
+      metalness: 0.18,
+      roughness: 0.25
+    });
+    const heart = mesh(
+      new T.ExtrudeGeometry(heartShape, {
+        depth: 0.36,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        steps: 1,
+        bevelSize: 0.1,
+        bevelThickness: 0.1,
+        curveSegments: 16
+      }),
+      heartMaterial,
+      0,
+      1.25,
+      0,
+      present
+    );
+    heart.position.z = 0.06;
+    heart.scale.setScalar(0);
+    heart.rotation.y = 0;
+    const heartGlow = new T.PointLight(0xff304b, 0, 8);
+    heartGlow.position.set(0, 1.8, 1.2);
+    present.add(heartGlow);
+
     for (let i = 0; i < 22; i++) {
       const angle = i * 2.4;
       const radius = 2.1 + (i % 3) * 0.15;
@@ -196,19 +227,31 @@
     scene.add(flakes);
 
     let openingAt = 0;
+    let closingAt = 0;
     openPresent = () => {
       if (reducedMotion) {
         lid.position.y = 2.1;
         lid.rotation.z = 0.6;
+        heart.scale.setScalar(1.7);
+        heart.position.y = 2.8;
+        heartGlow.intensity = 5;
         renderer.render(scene, camera);
       } else {
         openingAt = performance.now();
+        closingAt = 0;
       }
     };
     resetPresent = () => {
-      openingAt = 0;
-      lid.position.set(0, 1.2, 0);
-      lid.rotation.set(0, 0, 0);
+      if (reducedMotion) {
+        lid.position.set(0, 1.2, 0);
+        lid.rotation.set(0, 0, 0);
+        heart.scale.setScalar(0);
+        heart.position.y = 1.25;
+        heartGlow.intensity = 0;
+      } else {
+        closingAt = performance.now();
+        openingAt = 0;
+      }
       if (reducedMotion) renderer.render(scene, camera);
     };
 
@@ -233,6 +276,9 @@
         previous = now;
         village.rotation.y = Math.sin(now * 0.00016) * 0.09;
         starGlow.intensity = 4 + Math.sin(now * 0.003) * 1.5;
+        heart.rotation.y = Math.sin(now * 0.0015) * 0.08;
+        heart.position.y = 2.8 + Math.sin(now * 0.002) * 0.07;
+        heartMaterial.emissiveIntensity = 0.65 + Math.sin(now * 0.003) * 0.2;
         for (let i = 0; i < flakesCount; i++) {
           positions[i * 3 + 1] -= delta * (0.4 + (i % 5) * 0.08);
           if (positions[i * 3 + 1] < -1) positions[i * 3 + 1] = 14;
@@ -244,6 +290,28 @@
           lid.position.y = 1.2 + ease * 1.7;
           lid.position.x = ease * 0.8;
           lid.rotation.z = ease * 0.9;
+          heart.scale.setScalar(1.7 * ease);
+          heart.position.y = 1.25 + 1.55 * ease;
+          heartGlow.intensity = 5 * ease;
+          if (progress === 1) openingAt = 0;
+        }
+        if (closingAt) {
+          const progress = Math.min((now - closingAt) / 700, 1);
+          const ease = Math.pow(1 - progress, 2);
+          lid.position.y = 1.2 + 1.7 * ease;
+          lid.position.x = 0.8 * ease;
+          lid.rotation.z = 0.9 * ease;
+          heart.scale.setScalar(1.7 * ease);
+          heart.position.y = 1.25 + 1.55 * ease;
+          heartGlow.intensity = 5 * ease;
+          if (progress === 1) {
+            closingAt = 0;
+            lid.position.set(0, 1.2, 0);
+            lid.rotation.set(0, 0, 0);
+            heart.scale.setScalar(0);
+            heart.position.y = 1.25;
+            heartGlow.intensity = 0;
+          }
         }
         renderer.render(scene, camera);
         requestAnimationFrame(animate);
@@ -252,6 +320,6 @@
     }
   } catch (error) {
     console.error("La scène 3D n’a pas pu démarrer :", error);
-    status.textContent = "Le village 3D n’est pas disponible sur cet appareil, mais tu peux quand même ouvrir ta lettre.";
+    status.textContent = "Le village 3D n’est pas disponible sur cet appareil, mais la surprise t’attend quand même. Je t’aime, Papa. ♥";
   }
 })();
