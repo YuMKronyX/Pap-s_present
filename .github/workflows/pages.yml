@@ -30,6 +30,8 @@ jobs:
           mkdir site
           cp index.html style.css scene.js site/
           cp -R vendor site/
+          mkdir site/art
+          cp art/village.glb site/art/
       - name: Envoyer les fichiers du site
         uses: actions/upload-pages-artifact@v3
         with:

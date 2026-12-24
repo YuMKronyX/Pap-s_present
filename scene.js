@@ -97,7 +97,9 @@
 
     const village = new T.Group();
     scene.add(village);
-    const terrain = mesh(new T.PlaneGeometry(90, 90, 80, 80), snow, 0, -0.08, 0, village);
+    const environment = new T.Group();
+    village.add(environment);
+    const terrain = mesh(new T.PlaneGeometry(90, 90, 80, 80), snow, 0, -0.08, 0, environment);
     terrain.rotation.x = -Math.PI / 2;
     const terrainPositions = terrain.geometry.attributes.position;
     for (let i = 0; i < terrainPositions.count; i++) {
@@ -114,7 +116,7 @@
       const group = new T.Group();
       group.position.set(x, 0, z);
       group.scale.setScalar(scale);
-      village.add(group);
+      environment.add(group);
       const siding = mat(color, { bumpMap: woodTexture, bumpScale: 0.07 });
       const trim = mat(0xc8b69b, { bumpMap: woodTexture, bumpScale: 0.04 });
       box(2.2, 1.85, 1.8, siding, 0, 0.98, 0, group);
@@ -160,7 +162,7 @@
       const group = new T.Group();
       group.position.set(x, 0, z);
       group.scale.setScalar(scale);
-      village.add(group);
+      environment.add(group);
       mesh(new T.CylinderGeometry(0.07, 0.19, 3.2, 9), trunk, 0, 1.6, 0, group);
       const branchCount = 8 * 3 + 7 * 3 + 6 * 3;
       const branches = new T.InstancedMesh(new T.ConeGeometry(1, 1, 7), pine, branchCount);
@@ -236,8 +238,8 @@
     const star = mesh(new T.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: false }), gold, 0, 3.12, 0, mainTree);
     star.rotation.y = 0.5;
     const starGlow = new T.PointLight(0xffd483, 5, 4);
-    starGlow.position.set(0, 3.1, 0.3);
-    mainTree.add(starGlow);
+    starGlow.position.set(2.35, 3.565, 0.695);
+    village.add(starGlow);
 
     for (let i = 0; i < 25; i++) {
       const level = i / 25;
@@ -318,7 +320,7 @@
       const angle = i * 2.4;
       const radius = 2.1 + (i % 3) * 0.15;
       const drift = mesh(new T.SphereGeometry(0.07 + (i % 3) * 0.02, 8, 6), snow,
-        Math.cos(angle) * radius - 1, 0.01, Math.sin(angle) * radius + 1.5, village);
+        Math.cos(angle) * radius - 1, 0.01, Math.sin(angle) * radius + 1.5, environment);
       drift.scale.set(1.4, 0.35, 1.8);
     }
 
@@ -433,6 +435,33 @@
       status.textContent = "Le mouvement réduit est activé : le cadeau s’ouvre sans animation.";
     }
     if (button.getAttribute("aria-expanded") === "true") openPresent();
+
+    if (location.protocol === "file:") {
+      status.textContent = "Aperçu simplifié hors ligne : utilise un serveur local ou le site pour voir le décor Blender.";
+    } else if (window.ThreeGLTFLoader) {
+      const loader = new window.ThreeGLTFLoader();
+      loader.load("art/village.glb?v=blender-1", gltf => {
+        gltf.scene.traverse(object => {
+          if (object.isMesh) {
+            object.castShadow = true;
+            object.receiveShadow = true;
+          }
+        });
+        village.add(gltf.scene);
+        village.remove(environment);
+        fairyLights.length = 0;
+        environment.traverse(object => {
+          if (object.geometry) object.geometry.dispose();
+        });
+        render();
+      }, undefined, error => {
+        console.error("Le décor Blender n’a pas pu être chargé :", error);
+        status.textContent = "Le décor Blender n’a pas pu être chargé ; le village simplifié reste disponible.";
+      });
+    } else {
+      console.error("Le chargeur glTF n’est pas disponible.");
+      status.textContent = "Le décor Blender n’a pas pu être chargé ; le village simplifié reste disponible.";
+    }
 
     renderer.domElement.addEventListener("webglcontextlost", event => {
       event.preventDefault();

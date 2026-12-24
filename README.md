@@ -1,10 +1,22 @@
 # Un Noël pour Papa
 
-Une carte de Noël interactive avec un village 3D et un cœur qui s'élève d'un cadeau. Ouvrir `index.html` dans un navigateur moderne ; aucune connexion Internet ni installation n'est nécessaire.
+Une carte de Noël interactive avec un village 3D créé dans Blender et un cœur qui s'élève d'un cadeau. Le site publié est prévu pour Safari sur iPhone.
 
-La scène utilise Three.js r160 et ses passes officielles d'occlusion ambiante (SSAO) et de bloom, incluses dans `vendor/` avec leur licence. Si les effets ne sont pas disponibles, la scène est affichée sans post-traitement ; si WebGL n'est pas disponible, le message d'amour reste visible. Les animations respectent le réglage de réduction des mouvements du navigateur.
+La scène utilise Three.js r160, son chargeur glTF et ses passes officielles d'occlusion ambiante (SSAO) et de bloom, inclus dans `vendor/` avec leur licence. Si le modèle ou les effets ne sont pas disponibles, un décor simplifié est affiché ; si WebGL n'est pas disponible, le message d'amour reste visible. Les animations respectent le réglage de réduction des mouvements du navigateur.
 
 Sur petit écran, la scène utilise une résolution adaptée aux écrans haute densité et un rendu allégé : le bloom est conservé, mais la passe SSAO est désactivée pour favoriser la fluidité.
+
+Le fichier source est `art/village.blend` et le modèle chargé par le site est `art/village.glb`. Le script `art/build_village.py` permet de les régénérer avec Blender 4.0 et son module d'export glTF :
+
+```sh
+blender -b --python art/build_village.py
+```
+
+Le sapin optimisé `art/pine_source.blend` et les textures de bois sont inclus. Pour recréer le sapin, télécharger séparément le modèle glTF 1K [Pine Sapling Small](https://polyhaven.com/a/pine_sapling_small), puis exécuter `blender -b --python art/prepare_pine.py -- chemin/vers/pine_sapling_small_1k.gltf` avant de reconstruire le village.
+
+Ressources sous licence CC0 : « Pine Sapling Small » par Rico Cilliers et Rob Tuytel et [« Weathered Plank Siding »](https://polyhaven.com/a/weathered_plank_siding) par Dimitrios Savva, via Poly Haven.
+
+Pour voir le décor Blender en local, servir le dossier avec `python3 -m http.server`, puis ouvrir l'adresse indiquée par le serveur. L'ouverture directe de `index.html` dans le navigateur affiche le décor simplifié, car les navigateurs peuvent bloquer le chargement du modèle local.
 
 ## Ouvrir sur iPhone
 
